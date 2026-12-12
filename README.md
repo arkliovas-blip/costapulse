@@ -1,5 +1,11 @@
 # CostaPulse: nemokama versija kompiuteriui ir Android
 
+## Vieša svetainė
+
+[Atidaryti CostaPulse](https://arkliovas-blip.github.io/costapulse/)
+
+Šią nuorodą galite nusiųsti draugui. GitHub prisijungimo ir veikiančio jūsų kompiuterio nereikia.
+
 ## GitHub Pages
 
 1. Sukurkite **viešą** GitHub saugyklą, pavyzdžiui, `costapulse`.
