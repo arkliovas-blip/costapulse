@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="lt" data-bs-theme="dark" data-edition="static">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <title>CostaPulse · Orų ir jūros sąlygų analizė</title>
+  <link rel="icon" type="image/png" href="./images/costapulse-logo.png">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./i18n.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script defer src="./marine-planning.js"></script>
+  <script defer src="./browser-config.js"></script>
+  <script defer src="./browser-api.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./pwa.js"></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container-fluid shell d-flex flex-wrap align-items-center gap-3">
+      <a class="brand" href="./" aria-label="CostaPulse">
+        <img class="brand-icon" src="./images/costapulse-logo.png" alt="" width="52" height="52"><span>COSTAPULSE<small data-i18n="WEATHER &amp; MARINE INTELLIGENCE">WEATHER &amp; MARINE INTELLIGENCE</small></span>
+      </a>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <span class="clock d-none d-md-block" id="clock"></span>
+        <button id="installApp" class="btn-refresh" type="button" hidden data-i18n="Install app">Įdiegti programėlę</button>
+        <select id="language" class="language-select" aria-label="Kalba" data-i18n-aria-label="Language"><option value="lt">Lietuvių</option><option value="en">English</option><option value="es">Español</option></select>
+        <button id="theme" class="button-icon" type="button" aria-label="Change theme" title="Change theme" data-i18n-aria-label="Change theme" data-i18n-title="Change theme">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-fluid shell">
+    <div class="intro d-flex flex-wrap justify-content-between align-items-end gap-3">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> <span data-i18n="COASTAL WEATHER INTELLIGENCE">COASTAL WEATHER INTELLIGENCE</span></div>
+        <h1><span data-i18n="Boat-trip planning">Boat-trip planning</span><span>.</span></h1>
+        <p data-i18n="Weather and marine forecast guidance for Costa del Sol.">Weather and marine forecast guidance for Costa del Sol.</p>
+      </div>
+      <div class="controls">
+        <label><span data-i18n="LOCATION">LOCATION</span>
+          <select id="location" class="form-select" aria-label="Location" data-i18n-aria-label="Location"></select>
+        </label>
+        <label><span data-i18n="SOURCE VIEW">SOURCE VIEW</span>
+          <select id="source" class="form-select" aria-label="Source view" data-i18n-aria-label="Source view">
+            <option value="openmeteo" data-i18n="Open-Meteo data">Open-Meteo data</option>
+            <option value="windy" data-i18n="Windy free map">Windy free map</option>
+            <option value="windguru" data-i18n="Windguru FREE widget">Windguru FREE widget</option>
+          </select>
+        </label>
+        <button id="refresh" class="btn-refresh" type="button"><span>↻</span> <span data-i18n="Update Now">Update Now</span></button>
+      </div>
+    </div>
+
+    <section id="bestBoatingWindow" class="panel best-window" aria-live="polite">
+      <div class="panel-header"><div><h3><span aria-hidden="true">🌊</span> <span data-i18n="Best boating window today">Geriausias plaukimo laikas šiandien</span></h3><p id="bestWindowContext" class="fineprint"></p></div></div>
+      <strong id="bestWindowTime" class="best-window-time">—</strong>
+      <div class="best-window-metrics">
+        <div><span data-i18n="Wave height">Bangų aukštis</span><strong id="bestWindowWave">—</strong></div>
+        <div><span data-i18n="Wind speed">Vėjo greitis</span><strong id="bestWindowWind">—</strong></div>
+        <div><span data-i18n="Score">Balas</span><strong id="bestWindowScore">—</strong></div>
+      </div>
+      <p id="bestWindowNotice" class="fineprint"></p>
+      <p class="fineprint mb-0" data-i18n="Wind and waves only, over the full trip. Not a safety assessment. Check Boat Conditions and official warnings.">Vertinamas tik vėjas ir bangos per visą kelionę. Tai nėra saugumo vertinimas. Patikrinkite laivo sąlygas ir oficialius perspėjimus.</p>
+      <details class="fineprint mb-0"><summary data-i18n="How the score is calculated">Kaip skaičiuojamas balas</summary><p data-i18n="Wind and waves each weigh 50%. Score = 100 × (1 − (maximum wind / preferred wind limit + maximum wave height / preferred wave limit) / 2). Only complete windows within both limits are ranked. Higher is calmer; 100 means zero forecast wind and waves, not guaranteed safety.">Vėjas ir bangos turi po 50 % svorio. Vertinamos blogiausios visos kelionės reikšmės pagal pasirinktus limitus. Tai nėra saugumo garantija.</p></details>
+    </section>
+    <p class="source-provenance" data-i18n="Structured cards, charts and boat assessments: Open-Meteo. Windy and Windguru are supplementary visual panels only.">Structured cards, charts and boat assessments: Open-Meteo. Windy and Windguru are supplementary visual panels only.</p>
+    <p id="dataProvenance" class="source-provenance" aria-live="polite"></p>
+    <p id="pwaNotice" class="source-provenance"></p>
+    <div id="notice" class="notice" role="status" aria-live="polite">Connecting to the data source...</div>
+    <section class="notice" aria-label="Data update verification" data-i18n-aria-label="Data update verification" aria-live="polite">
+      <strong id="updateState">Updating</strong>
+      <div id="lastSuccess">Last Updated: —</div>
+      <div id="schedulerState">Checking scheduler...</div>
+      <details><summary data-i18n="All sources and locations">All sources and locations</summary><ul id="sourceUpdates"></ul></details>
+    </section>
+    <section class="summary-bar">
+      <div><span class="eyebrow" data-i18n="SELECTED LOCATION">SELECTED LOCATION</span><h2 id="place">Marbella</h2><p id="coordinates">Costa del Sol, Spain</p></div>
+      <div class="summary-right"><span class="status-pill" id="status">Forecast</span><small id="updated">Updating...</small></div>
+    </section>
+    <div class="metric-grid" id="metrics"></div>
+    <p class="fineprint" data-i18n="Model forecasts for the nearest forecast hour, not weather-station observations. Total cloud cover is shown.">Model forecasts for the nearest forecast hour, not weather-station observations. Total cloud cover is shown.</p>
+
+    <div class="row g-3 dashboard-row">
+      <section class="col-xl-8">
+        <div class="panel h-100">
+          <div class="panel-header"><div><div class="eyebrow" data-i18n="NEXT 24 HOURS">NEXT 24 HOURS</div><h3 data-i18n="Weather trends">Weather trends</h3></div><span class="pill" data-i18n="Temperature / wind">Temperature / wind</span></div>
+          <div class="chart-container"><canvas id="chart" aria-label="Weather trends" data-i18n-aria-label="Weather trends" role="img"></canvas><div id="chartEmpty" class="empty">No chart data.</div></div>
+        </div>
+      </section>
+      <section class="col-xl-4">
+        <div class="panel marine h-100">
+          <div class="panel-header"><div><div class="eyebrow" data-i18n="COASTAL OVERVIEW">COASTAL OVERVIEW</div><h3 data-i18n="Marine Conditions">Marine Conditions</h3></div><span class="wave-symbol">≈</span></div>
+          <div id="marine" class="marine-grid"></div>
+          <div class="marine-caption" data-i18n="WIND FORECAST · 1–8 HOURS · KNOTS">WIND FORECAST · 1–8 HOURS · KNOTS</div>
+          <div id="marineHours" class="marine-hours"></div>
+          <p class="marine-note" data-i18n="Only exact model hours are shown. Missing hourly values are shown as —.">Only exact model hours are shown. Missing hourly values are shown as —.</p>
+        </div>
+      </section>
+    </div>
+
+    <section id="dailyForecast" class="panel section-panel">
+      <div class="panel-header"><div><div class="eyebrow" data-i18n="PLAN AHEAD">PLAN AHEAD</div><h3 data-i18n="7-day forecast">7-day forecast</h3></div><span class="pill" data-i18n="Local time">Local time</span></div>
+      <div id="daily" class="daily-grid"></div>
+      <p class="fineprint mb-0" data-i18n="Today includes the remaining model hours. Daily temperature extremes and maximum wave heights are calculated from available samples; missing values are not estimated.">Today includes the remaining model hours. Daily temperature extremes and maximum wave heights are calculated from available samples; missing values are not estimated.</p>
+    </section>
+
+    <section id="marineOverviewPanel" class="panel section-panel" aria-live="polite">
+      <div class="panel-header"><div><div id="marineOverviewLocation" class="eyebrow">SELECTED MARINA</div><h3 data-i18n="Marine Conditions &amp; Forecast">Marine Conditions &amp; Forecast</h3></div><strong id="marineRating" class="status-pill marine-rating">Data unavailable</strong></div>
+      <p id="marineOverviewNotice" class="fineprint" role="status"></p>
+      <div id="marineOverview" class="marine-cards marine-current"></div>
+      <h4 class="outlook-title" data-i18n="3-day forecast · Europe/Madrid">3-day forecast · Europe/Madrid</h4>
+      <div id="marineOutlook" class="marine-outlook"></div>
+      <p class="fineprint mb-0" data-i18n="The rating considers only wind and wave height, not sailing safety. Daily ranges use available hourly samples; ratings use maximum wind and wave height. Missing important hours mean Data unavailable. Boat Conditions, official warnings and the skipper's judgement remain essential.">The rating considers only wind and wave height, not sailing safety. Daily ranges use available hourly samples; ratings use maximum wind and wave height. Missing important hours mean Data unavailable. Boat Conditions, official warnings and the skipper's judgement remain essential.</p>
+    </section>
+
+    <details id="primaryForecast" class="panel section-panel collapsible-panel" tabindex="-1">
+      <summary class="panel-header"><span><span class="eyebrow" data-i18n="CURRENT FORECAST HOUR">CURRENT FORECAST HOUR</span><span class="collapse-title" role="heading" aria-level="3" data-i18n="Marine Conditions">Marine Conditions</span></span><span id="marineTime" class="pill"></span></summary>
+      <div id="marineCards" class="marine-cards"></div>
+      <p class="fineprint" data-i18n="Wind, waves and swell: direction from. Ocean currents: direction towards. Missing measurements are unavailable, not estimated.">Wind, waves and swell: direction from. Ocean currents: direction towards. Missing measurements are unavailable, not estimated.</p>
+      <p class="fineprint mb-0" data-i18n="Modelled sea level is relative to global mean sea level, not exact local harbour tide times. No route, collision-avoidance, depth-clearance or harbour-entry calculations are provided.">Modelled sea level is relative to global mean sea level, not exact local harbour tide times. No route, collision-avoidance, depth-clearance or harbour-entry calculations are provided.</p>
+    </details>
+    <p class="guidance section-panel" data-i18n="Modelled data. Coastal accuracy may be limited. Not for navigation.">Modelled data. Coastal accuracy may be limited. Not for navigation.</p>
+
+    <section class="panel section-panel boat-summary" aria-live="polite">
+      <div class="panel-header"><div><div class="eyebrow" data-i18n="SELECTED FULL TRIP WINDOW">SELECTED FULL TRIP WINDOW</div><h3 data-i18n="Boat Conditions">Boat Conditions</h3></div><strong id="boatStatus" class="status-pill">Data unavailable</strong></div>
+      <p id="boatContext"></p><ul id="boatFactors"></ul>
+      <p class="fineprint" data-i18n="Conservative configurable defaults are general guidance only, not universal safety limits or a guarantee of safety. Boat type and length are planning notes; they do not automatically determine suitable limits.">Conservative configurable defaults are general guidance only, not universal safety limits or a guarantee of safety. Boat type and length are planning notes; they do not automatically determine suitable limits.</p>
+      <p class="guidance" data-i18n="Forecast guidance only. Not a substitute for official maritime warnings, harbour information, nautical charts, local notices to mariners or the skipper's judgement.">Forecast guidance only. Not a substitute for official maritime warnings, harbour information, nautical charts, local notices to mariners or the skipper's judgement.</p>
+    </section>
+
+    <section class="panel section-panel">
+      <div class="panel-header"><div><div class="eyebrow" data-i18n="COMPARE DEPARTURE AND RETURN HOURS">COMPARE DEPARTURE AND RETURN HOURS</div><h3 data-i18n="Possible Departure Window">Possible Departure Window</h3></div></div>
+      <form id="tripForm" class="trip-form">
+        <label><span data-i18n="Boat type">Boat type</span><select id="boatType" class="form-select"><option value="Motor boat" data-i18n="Motor boat">Motor boat</option><option value="Sailing boat" data-i18n="Sailing boat">Sailing boat</option><option value="RIB / small open boat" data-i18n="RIB / small open boat">RIB / small open boat</option><option value="Other" data-i18n="Other">Other</option></select></label>
+        <label><span data-i18n="Boat length (m)">Boat length (m)</span><input id="boatLength" class="form-control" type="number" min="1" max="100" step="0.1" value="6" required></label>
+        <label><span data-i18n="Maximum preferred wind (kn)">Maximum preferred wind (kn)</span><input id="maxWind" class="form-control" type="number" min="0" step="0.5" value="15" required></label>
+        <label><span data-i18n="Maximum preferred gust (kn)">Maximum preferred gust (kn)</span><input id="maxGust" class="form-control" type="number" min="0" step="0.5" value="20" required></label>
+        <label><span data-i18n="Maximum preferred wave height (m)">Maximum preferred wave height (m)</span><input id="maxWave" class="form-control" type="number" min="0" step="0.1" value="1" required></label>
+        <label><span data-i18n="Minimum preferred visibility (nm)">Minimum preferred visibility (nm)</span><input id="minVisibility" class="form-control" type="number" min="0" step="0.5" value="3" required></label>
+        <label><span data-i18n="Planned departure (Europe/Madrid)">Planned departure (Europe/Madrid)</span><select id="tripDeparture" class="form-select"></select></label>
+        <label><span data-i18n="Expected trip duration (hours)">Expected trip duration (hours)</span><input id="tripDuration" class="form-control" type="number" min="0.5" max="24" step="0.5" value="3" required></label>
+      </form>
+      <details class="threshold-details"><summary data-i18n="Configurable Boat Conditions thresholds">Configurable Boat Conditions thresholds</summary>
+        <p class="fineprint" data-i18n="Edit caution/unfavourable limits below. Wind/gust: kn; wave/swell: m; periods: minimum seconds; visibility: minimum nm. The four preferred limits above override the corresponding unfavourable limits; caution limits are clamped to preserve their ordering. WMO codes configure adverse and severe-weather signals.">Edit caution/unfavourable limits below. Wind/gust: kn; wave/swell: m; periods: minimum seconds; visibility: minimum nm. The four preferred limits above override the corresponding unfavourable limits; caution limits are clamped to preserve their ordering. WMO codes configure adverse and severe-weather signals.</p>
+        <label for="thresholds" data-i18n="Threshold configuration (JSON)">Threshold configuration (JSON)</label><textarea id="thresholds" class="form-control" rows="12" spellcheck="false"></textarea>
+      </details>
+      <p id="planError" class="guidance" role="alert"></p>
+      <p id="tripAssessment" aria-live="polite"></p>
+      <p data-i18n="Forecast conditions within selected limits. This is not a safety assessment. Caution factors may still apply.">Forecast conditions within selected limits. This is not a safety assessment. Caution factors may still apply.</p>
+      <ul id="departureWindows"></ul>
+    </section>
+
+    <details id="hourlyForecast" class="panel section-panel collapsible-panel">
+      <summary class="panel-header"><span><span class="eyebrow" data-i18n="NEXT 24 HOURS · EUROPE/MADRID">NEXT 24 HOURS · EUROPE/MADRID</span><span class="collapse-title" role="heading" aria-level="3" data-i18n="Hourly marine forecast">Hourly marine forecast</span></span></summary>
+      <p class="fineprint" data-i18n="Each model sample represents its hourly interval for planning. Every interval overlapping the full trip is assessed, including a partial return hour. No interpolation of missing hours.">Each model sample represents its hourly interval for planning. Every interval overlapping the full trip is assessed, including a partial return hour. No interpolation of missing hours.</p>
+      <div class="marine-table-scroll"><table class="marine-table"><caption data-i18n="25 hourly samples covering the current hour and the next 24 hours">25 hourly samples covering the current hour and the next 24 hours</caption>
+        <thead><tr><th data-i18n="Hour">Hour</th><th data-i18n="Wind / gusts (kn)">Wind / gusts (kn)</th><th data-i18n="Wind direction">Wind direction</th><th data-i18n="Wave (m)">Wave (m)</th><th data-i18n="Wave direction">Wave direction</th><th data-i18n="Wave period (s)">Wave period (s)</th><th data-i18n="Swell (m)">Swell (m)</th><th data-i18n="Swell direction">Swell direction</th><th data-i18n="Swell period (s)">Swell period (s)</th><th data-i18n="Visibility (nm)">Visibility (nm)</th><th data-i18n="Rain (%)">Rain (%)</th><th data-i18n="Sea temp (°C)">Sea temp (°C)</th><th data-i18n="Full-trip assessment">Full-trip assessment</th></tr></thead>
+        <tbody id="marineTimeline"></tbody>
+      </table></div>
+    </details>
+    <section class="section-panel" aria-label="Separate marine forecast charts" data-i18n-aria-label="Separate marine forecast charts"><div id="marineCharts" class="marine-charts"></div></section>
+
+    <section id="windguruPanel" class="panel section-panel" tabindex="-1">
+      <div class="panel-header">
+        <div><div class="eyebrow" data-i18n="SUPPLEMENTARY FORECAST">SUPPLEMENTARY FORECAST</div><h3>Windguru FREE</h3></div><span class="pill">Marbella Campo de Regatas</span>
+      </div>
+      <iframe id="windguruWidget" class="forecast-widget" title="Windguru FREE forecast: Marbella Campo de Regatas" data-i18n-title="Windguru FREE forecast: Marbella Campo de Regatas" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
+        src="https://www.windguru.cz/widget-fcst-iframe.php?s=208197&amp;m=3&amp;uid=costapulse&amp;wj=kmh&amp;tj=c&amp;odh=0&amp;doh=24&amp;fhours=168&amp;hrsm=2&amp;p=WINDSPD,GUST,SMER,TMP,CDC,APCP1s&amp;vt=forecasts&amp;lng=en&amp;idbs=1"></iframe>
+      <p id="windguruState" class="fineprint" role="status" data-i18n="Official Windguru FREE widget for one Marbella spot, not the selected dashboard location. If blank or unavailable, use the link below. Open-Meteo forecasts work independently.">Official Windguru FREE widget for one Marbella spot, not the selected dashboard location. If blank or unavailable, use the link below. Open-Meteo forecasts work independently.</p>
+      <a href="https://www.windguru.cz/208197" target="_blank" rel="noopener noreferrer" data-i18n="Open Marbella forecast on Windguru">Open Marbella forecast on Windguru</a>
+    </section>
+    <section id="windyPanel" class="panel section-panel" tabindex="-1">
+      <div class="panel-header"><div><div class="eyebrow" data-i18n="OPTIONAL SERVICE">OPTIONAL SERVICE</div><h3>Windy</h3></div></div>
+      <label class="map-label"><span data-i18n="Map layer">Map layer</span><select id="layer" class="form-select"><option value="wind" data-i18n="Wind">Wind</option><option value="waves" data-i18n="Waves">Waves</option><option value="temp" data-i18n="Temperature">Temperature</option><option value="rain" data-i18n="Rain">Rain</option></select></label>
+      <iframe id="map" class="windy-map" title="Official Windy map" data-i18n-title="Official Windy map" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
+      <p id="windyState" class="fineprint" role="status" data-i18n="Official supplementary Windy embed only. It does not supply cards, charts or trip assessments and is not refreshed by Update Now. If unavailable, use the link below. No scraping or Point Forecast API is used; any future API requires a permitted official plan, with Trial API limited to development/testing.">Official supplementary Windy embed only. It does not supply cards, charts or trip assessments and is not refreshed by Update Now. If unavailable, use the link below. No scraping or Point Forecast API is used; any future API requires a permitted official plan, with Trial API limited to development/testing.</p>
+      <a id="windyLink" href="https://www.windy.com/" target="_blank" rel="noopener noreferrer" data-i18n="Open selected location on Windy">Open selected location on Windy</a>
+    </section>
+    <footer><span>COSTAPULSE · <span data-i18n="Data:">Data:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span><span data-i18n="Not for navigation. Check official warnings before departure.">Not for navigation. Check official warnings before departure.</span></footer>
+  </main>
+</body>
+</html>
